@@ -93,18 +93,14 @@ Combining split-body **HSV** + **HOG** with `CLAHE` achieves strong identity sep
 ```text
 OmniTrack-MOT/
 ├── src/
-│   ├── data_io.py           # MOT17 loader, NMS, coordinate transforms & drawing
-│   ├── kalman.py            # Constant-velocity Kalman Filter
-│   ├── association.py       # Vectorized IoU, Gated Hungarian & Greedy baseline
-│   ├── appearance.py        # CLAHE + Split HSV Histogram + HOG Re-ID module
-│   ├── tracker.py           # Full SORT / DeepSORT-lite track lifecycle manager
-│   ├── test_association.py  # Integration test & report figure generator
-│   └── ...                  # Evaluation, visualization & live webcam demo
-├── report/                  # Generated plots, heatmaps & dataset CSV statistics
-├── notebooks/               # Exploratory analysis & preprocessing notebooks
-├── requirements.txt         # Python dependencies
+│   ├── data_io.py           # ✅ MOT17 loader, NMS, coordinate transforms & drawing
+│   ├── association.py       # ✅ Vectorized IoU, Gated Hungarian & Greedy baseline
+│   ├── appearance.py        # ✅ CLAHE + Split HSV Histogram + HOG Re-ID module
+│   └── test_association.py  # ✅ Integration test & report figure generator
+├── report/                  # ✅ Generated plots, heatmaps & dataset CSV statistics
+├── notebooks/               # ✅ Exploratory analysis & preprocessing notebooks
+├── requirements.txt         # ✅ Python dependencies
 └── README.md
-```
 
 ---
 
