@@ -15,8 +15,6 @@
   <img src="https://img.shields.io/badge/Dataset-MOT17-FF6F00?style=for-the-badge" alt="MOT17 dataset" />
 </p>
 
-<p><a href="FINAL_HANDOFF.md">Final handoff: verification, results, limitations, and team notes</a></p>
-
 </div>
 
 ---
@@ -99,14 +97,14 @@ OmniTrack-MOT/
 │   └── preprocessing.ipynb
 ├── outputs/
 │   ├── evaluation/hungarian/{DPM,FRCNN,SDP}/
-│   ├── hungarian/                 # MOTChallenge tracks for 21 detector sequences
-│   ├── study/                     # Four modes and 12 saved settings
+│   ├── hungarian/
+│   ├── study/
 │   ├── live_demo_02.mp4
 │   └── visualization/samples/
 ├── report/
 │   ├── ablation.png
 │   ├── parameter_sweeps.png
-│   └── legacy/                    # Original plots and statistics, retained as history
+│   └── legacy/
 ├── src/omitrack/
 │   ├── __init__.py
 │   ├── appearance.py
@@ -121,7 +119,6 @@ OmniTrack-MOT/
 │   ├── tracker.py
 │   └── visualize.py
 ├── tests/
-├── FINAL_HANDOFF.md
 ├── pyproject.toml
 └── requirements.txt
 ```
@@ -255,7 +252,7 @@ omnitrack-visualize \
   <img src="outputs/visualization/samples/id_switch_000145.jpg" alt="Tracking sample labelled ID switch" width="48%" />
 </p>
 
-The sample labels are frame-level diagnostics, not a replacement for TrackEval. The generated 600-frame MP4 is excluded from GitHub because of its size; it is included in the local ZIP handoff and can be regenerated with the command above.
+The sample labels are frame-level diagnostics, not a replacement for TrackEval. The generated 600-frame MP4 is not stored in this repository and can be regenerated with the command above.
 
 ---
 
@@ -279,7 +276,7 @@ omnitrack-live \
   --output outputs/demo.mp4
 ```
 
-A saved 60-frame YOLO demo is available at [`outputs/live_demo_02.mp4`](outputs/live_demo_02.mp4). The webcam and interactive display have not been tested; the saved clip does not verify live camera operation.
+A saved 60-frame YOLO demo is available at [`outputs/live_demo_02.mp4`](outputs/live_demo_02.mp4). The webcam demo was run manually on a CUDA laptop; automated tests do not cover it. The window shows FPS, orange Kalman predictions for existing tracks, and labels temporarily unmatched tracks as lost.
 
 ---
 
@@ -289,21 +286,19 @@ A saved 60-frame YOLO demo is available at [`outputs/live_demo_02.mp4`](outputs/
 | --- | --- | --- |
 | **1 — Data I/O & Preprocessing** | `data_io.py`: `load_detections`, `preprocess_detections`, `group_by_frame`; `download_mot17.py` | Reads MOT17 files, converts and filters boxes, and groups detections by frame for the runner. |
 | **2 — Kalman Filter** | `kalman.py`: `KalmanBox.predict`, `KalmanBox.update` | Predicts box motion and corrects it with a matched detection; used by Kalman, Hungarian, and Full. |
-| **3 — Data Association** | `association.py`: `iou_matrix`, `greedy_match`, `match` | Calculates overlaps and returns one-to-one matches plus unmatched tracks and detections. |
+| **3 — Data Association** | `association.py`: `iou_matrix`, `greedy_match`, `match`, `assign_cost` | Calculates overlaps and returns one-to-one matches plus unmatched tracks and detections. |
 | **4 — Appearance Features** | `appearance.py`: `extract_feature`, `appearance_cost`, `update_feature` | Calculates and compares two-part HSV histograms; Full uses this cost with IoU. |
 | **5 — Core Tracker** | `tracker.py`: `Tracker.update`, `Tracker._advance`, `build_tracker` | Connects motion, association, and appearance; manages track IDs and lifecycle. |
 | **6 — Runner & Evaluation** | `run_sequence.py`: `run_sequence`, `write_results`; `evaluate.py`: `evaluate_results` | Runs frames in order, writes MOTChallenge results, and evaluates them against training ground truth. |
 | **7 — Visualization & Ablation** | `visualize.py`: `render_sequence`, `save_tracking_samples`; `notebooks/ablation.ipynb` | Renders saved tracks and compares the four modes and saved parameter settings. |
-| **8 — Live Demo & Packaging** | `live_demo.py`: `run_demo`, `main`; `pyproject.toml` | Runs YOLO detections through the core tracker and defines install extras and CLI commands. |
-
-For the full verification record and discussion notes, see [`FINAL_HANDOFF.md`](FINAL_HANDOFF.md).
+| **8 — Live Demo, ID Audit & Packaging** | `live_demo.py`: `run_demo`, `main`; `audit_ids.py`; `pyproject.toml` | Runs YOLO detections through the core tracker, audits ID continuity against ground truth, and defines install extras and CLI commands. |
 
 ---
 
 ## ⚠️ Limitations
 
 - MOT17 training annotations and detections must be obtained separately. Images are also needed for Full mode and visualization.
-- YOLO weights are not included. The webcam and interactive live display remain untested.
+- YOLO weights are not included. Webcam behavior is not covered by the automated tests.
 - HSV color features can confuse people with similar clothing and can be affected by lighting and occlusion. IoU gating and the constant-velocity model can miss associations after abrupt motion.
 - Results vary by detector and sequence. The saved MOT17 training results are evidence for the listed runs only.
 - Original plots and statistics in [`report/legacy/`](report/legacy/) are historical source material, not current tracker metrics.
