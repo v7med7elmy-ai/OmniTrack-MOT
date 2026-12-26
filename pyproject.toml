@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omnitrack-mot"
+version = "1.0.0"
+description = "Modular multi-object tracking on MOT17"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pandas", "opencv-python", "PyYAML"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+evaluation = ["trackeval"]
+notebooks = ["matplotlib", "jupyter"]
+live = ["ultralytics"]
+
+[project.scripts]
+omnitrack-run = "omitrack.run_sequence:main"
+omnitrack-evaluate = "omitrack.evaluate:main"
+omnitrack-visualize = "omitrack.visualize:main"
+omnitrack-live = "omitrack.live_demo:main"
+omnitrack-audit = "omitrack.audit_ids:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

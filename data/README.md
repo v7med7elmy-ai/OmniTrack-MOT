@@ -1,0 +1,1 @@
+Place MOT17 training sequences in `data/MOT17/train/`. Each sequence directory contains `seqinfo.ini`, `det/det.txt`, `gt/gt.txt` and optionally `img1/`. Images are required for appearance tracking and visualization. The dataset is distributed separately by [MOTChallenge](https://motchallenge.net/data/MOT17/).

@@ -1,147 +1,167 @@
-<div align="center">
+# OmniTrack-MOT
 
-<!-- Animated Typing Header -->
-<a href="https://github.com/YOUR_USERNAME/OmniTrack-MOT">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=28&duration=3000&pause=1000&color=00D4FF&center=true&vCenter=true&width=750&lines=OmniTrack-MOT+%F0%9F%91%81%EF%B8%8F;Real-Time+Multi-Object+Tracking+Engine;SORT+%2B+Classical+Appearance+(HSV+%2B+HOG);Evaluated+on+MOT17+Benchmark" alt="Typing SVG" />
-</a>
+A modular, tracking-by-detection project for pedestrian trajectories in MOT17. Given a sequence of detections, the tracker assigns persistent integer IDs and returns confirmed tracks observed in the current frame. The Python package contains the algorithms. Notebooks import them for experiments.
 
-<p align="center">
-  <b>A modular, real-time Multi-Object Tracking (MOT) pipeline built from scratch using Kalman Filtering, Vectorized IoU, Gated Hungarian Association, and Classical Appearance Features.</b>
-</p>
+## Input and output
 
-<!-- Tech & Status Badges -->
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/OpenCV-Computer%20Vision-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white" alt="OpenCV" />
-  <img src="https://img.shields.io/badge/NumPy-Vectorized-013243?style=for-the-badge&logo=numpy&logoColor=white" alt="NumPy" />
-  <img src="https://img.shields.io/badge/SciPy-Hungarian%20Solver-8CAAE6?style=for-the-badge&logo=scipy&logoColor=white" alt="SciPy" />
-  <img src="https://img.shields.io/badge/Dataset-MOT17-FF6F00?style=for-the-badge" alt="MOT17" />
-  <img src="https://img.shields.io/badge/Association-9%2C100%2B%20FPS-00C853?style=for-the-badge" alt="FPS" />
-</p>
+`Tracker.update(dets, frame=None)` accepts a NumPy array of shape `(N, 5)` containing `[x1, y1, x2, y2, score]` in pixels. Boxes must have positive width and height. Empty frames use `np.empty((0, 5))`. The result has shape `(M, 5)` and contains `[x1, y1, x2, y2, track_id]`. Full mode requires a BGR image on every call. Tentative tracks and tracks without a current detection are excluded from the result.
 
-</div>
+The sequence runner writes ten columns in MOTChallenge format, beginning with frame 1.
 
----
+`frame,id,left,top,width,height,conf,x,y,z`
 
-## 🎯 Overview
+Confidence is written as 1 and unused world coordinates as -1.
 
-Object detectors operate frame-by-frame with **zero temporal memory**—they know *where* pedestrians are in each frame, but not *who* is who across time. **OmniTrack-MOT** solves this by implementing a complete **Tracking-by-Detection** framework from first principles:
+## Architecture
 
-- **Detection Cleaning:** Confidence filtering & per-frame Non-Maximum Suppression (NMS) tuned on `MOT17` (`DPM`, `FRCNN`, `SDP`).
-- **Motion Prediction:** Constant-velocity Kalman Filter predicting next-frame bounding boxes.
-- **Optimal Data Association:** Vectorized NumPy `IoU` matrix + **Gated Hungarian Algorithm** (`linear_sum_assignment`) with a `Greedy` baseline for ablation studies.
-- **Classical Re-ID (DeepSORT-lite):** Illumination-robust `CLAHE` (LAB space) + split upper/lower-body **HSV Color Histograms** (Bhattacharyya distance) + **HOG** shape descriptors (Cosine distance) with Exponential Moving Average (EMA) feature updates.
+| Module | Responsibility |
+| --- | --- |
+| `data_io` | MOT17 metadata, annotations, coordinate conversion, confidence filtering, NMS and one-to-one detection metrics |
+| `kalman` | Constant-velocity box prediction and measurement update |
+| `association` | Vectorized IoU, gated Hungarian and greedy assignment |
+| `appearance` | BGR crops, CLAHE, HSV histograms, distance and feature updates |
+| `tracker` | Track IDs, confirmation, prediction, association and deletion |
+| `run_sequence` | Ordered sequence execution and MOTChallenge output |
+| `evaluate` | TrackEval integration, result validation and CSV export |
+| `visualize` | Annotated videos, trajectories and example frames |
+| `live_demo` | YOLO person detection, tracking and interactive display |
 
----
+Basic uses IoU and greedy assignment. Kalman adds motion prediction. Hungarian replaces greedy assignment with global assignment. Full adds an HSV appearance cost to the Hungarian assignment. IoU gating still applies in Full mode.
 
-## 🧠 System Architecture
+## Team responsibilities
 
-```mermaid
-flowchart LR
-    A[🎥 Video Frame / MOT17] --> B[🧹 Data I/O & NMS<br/>data_io.py]
-    B --> C[📐 Vectorized IoU<br/>association.py]
-    B --> D[🎨 Appearance Re-ID<br/>CLAHE + HSV + HOG<br/>appearance.py]
-    E[📈 Kalman Filter<br/>Predict Next Box<br/>kalman.py] --> C
-    D --> F[⚖️ Fused Cost Matrix<br/>Motion + Appearance]
-    C --> F
-    F --> G[🔗 Gated Hungarian<br/>1-to-1 Matching]
-    G --> H[🧭 Track Manager<br/>IDs / Birth / Death<br/>tracker.py]
-    H --> E
-    H --> I[📊 TrackEval & Live Demo<br/>MOTA / IDF1 / HOTA]
+| Member | Files and key functions | Input → output | Role in the pipeline |
+| --- | --- | --- | --- |
+| 1. Data I/O & Preprocessing | `data_io.py`: `load_detections`, `preprocess_detections`, `group_by_frame`; `download_mot17.py` | MOT17 files → validated detections and frames | Supplies ordered detections to the runner; ground truth is used for evaluation. |
+| 2. Kalman Filter | `kalman.py`: `box_measurement`, `KalmanBox.predict`, `KalmanBox.update` | Box measurement → predicted or corrected box | Gives motion predictions to the tracker in Kalman, Hungarian and Full modes. |
+| 3. Data Association | `association.py`: `iou_matrix`, `greedy_match`, `match`, `assign_cost` | Predicted boxes and detections → matched and unmatched indices | Selects one-to-one track and detection pairs for the tracker. |
+| 4. Appearance Features | `appearance.py`: `extract_feature`, `appearance_cost`, `update_feature` | BGR image and boxes → HSV features and distances | Provides the color cost used by Full mode; it is not a learned ReID model. |
+| 5. Core Tracker | `tracker.py`: `Tracker.update`, `Tracker._advance`, `build_tracker` | `(N, 5)` detections and optional image → current confirmed `(M, 5)` tracks | Combines motion, association and appearance, and manages IDs and track lifetime. |
+| 6. Runner & Evaluation | `run_sequence.py`: `run_sequence`, `write_results`; `evaluate.py`: `evaluate_results` | Sequence and tracker settings → MOTChallenge rows and TrackEval metrics | Runs the tracker in frame order; evaluates saved tracks against ground truth. |
+| 7. Visualization & Ablation | `visualize.py`: `render_sequence`, `save_tracking_samples`; `notebooks/ablation.ipynb` | Images and saved tracks → video, samples and comparison metrics | Displays tracker output and compares the existing modes and settings. |
+| 8. Live Demo & Packaging | `live_demo.py`: `run_demo`, `main`; `pyproject.toml` | Video or camera plus YOLO weights → detections, IDs and optional video | YOLO detections go through the same `build_tracker` used by the runner. Packaging defines install extras and command-line entry points. |
 
-    style A fill:#1e293b,stroke:#38bdf8,color:#fff
-    style G fill:#0f766e,stroke:#2dd4bf,color:#fff
-    style H fill:#1d4ed8,stroke:#60a5fa,color:#fff
-    style I fill:#7c2d12,stroke:#fb923c,color:#fff
-```
+The main path is Data I/O → Runner → Tracker → saved tracks → Evaluation or Visualization. The live demo sends YOLO detections directly to the same Tracker. See `FINAL_HANDOFF.md` for the concise discussion notes and verification status.
 
----
+The Kalman state is `[cx, cy, w, h, vx, vy, vw, vh]`. The transition advances each box component by its velocity. The observation measures the first four components. Noise scales with box height, and the covariance update uses the Joseph form. Width and height are bounded away from zero.
 
-## ⚡ Verified Benchmarks & Visual Proof
+A new track starts with one hit. A tentative track is deleted on a miss. A confirmed track survives up to `max_age` missed frames. A track is returned only when matched in the current frame. IDs are unique within a sequence and restart on reset.
 
-### 1. Data Preprocessing (Filter + NMS)
-Cleaning raw `MOT17` detections removes duplicate overlapping boxes while preserving pedestrian recall (`NMS IoU = 0.7`).
+## Dataset
 
-<p align="center">
-  <img src="report/preprocessing_before_after.png" alt="Preprocessing Before and After" width="90%" />
-</p>
+Obtain MOT17 from [MOTChallenge](https://motchallenge.net/data/MOT17/). Place the training sequences under `data/MOT17/train/`. Each sequence needs `seqinfo.ini`, `det/det.txt` and `gt/gt.txt`. Images in `img1/` are required for Full, visualization and appearance experiments. The DPM, FRCNN and SDP variants share video content and have different detections. DPM scores need not be probabilities, so select confidence thresholds per detector.
 
-### 2. Geometric Association (`MOT17-02-FRCNN` — 600 Frames)
-Our vectorized IoU + Gated Hungarian solver accurately re-indexes pedestrians across consecutive frames even when detector output ordering is shuffled:
+Dataset files and pretrained model weights are excluded from the archive. Follow the dataset terms when obtaining and using them.
 
-| Metric | Hungarian (Ours) | Greedy Baseline |
-| :--- | :---: | :---: |
-| **Consecutive Matches (600 frames)** | `7,389` | `7,389` |
-| **Average Matched IoU** | `0.9272` | `0.9272` |
-| **Total Runtime (600 frames)** | **`65.5 ms`** (~9,145 FPS) | `72.0 ms` (~8,319 FPS) |
-| **Crossing-Path Optimal Assignment** | ✅ Global Optimum | ❌ Drops Tracks |
+After installing the project, the annotation downloader retrieves the official training labels and detections.
 
-<p align="center">
-  <img src="report/association_check.png" alt="IoU Matrix and Frame Matching" width="90%" />
-</p>
-
-### 3. Appearance Feature Separation (Real `MOT17` Pedestrians)
-Combining split-body **HSV** + **HOG** with `CLAHE` achieves strong identity separation on real street scenes without deep neural networks:
-- **Same Person Avg Distance:** `0.096`
-- **Different People Avg Distance:** `0.461` (~4.8× separation)
-- **End-to-End Frame Matching (12 pedestrians):** `12/12` matched in `~21 ms/frame` (~45 FPS on CPU)
-
----
-
-## 📁 Project Structure
-
-```text
-OmniTrack-MOT/
-├── src/
-│   ├── data_io.py           # ✅ MOT17 loader, NMS, coordinate transforms & drawing
-│   ├── association.py       # ✅ Vectorized IoU, Gated Hungarian & Greedy baseline
-│   ├── appearance.py        # ✅ CLAHE + Split HSV Histogram + HOG Re-ID module
-│   └── test_association.py  # ✅ Integration test & report figure generator
-├── report/                  # ✅ Generated plots, heatmaps & dataset CSV statistics
-├── notebooks/               # ✅ Exploratory analysis & preprocessing notebooks
-├── requirements.txt         # ✅ Python dependencies
-└── README.md
-
----
-
-## 🚀 Quick Start
-
-### 1. Clone & Install Dependencies
 ```bash
-git clone https://github.com/v7med7elmy-ai/OmniTrack-MOT.git
-cd OmniTrack-MOT
-pip install -r requirements.txt
+python -m omitrack.download_mot17 --output data/MOT17
 ```
 
-### 2. Run Module Unit & Integration Tests
+For images, obtain the official MOT17 image archive separately and extract the selected sequence. The archive is several gigabytes.
+
 ```bash
-# Test Vectorized IoU, Gated Hungarian vs Greedy
-python src/association.py
-
-# Test Classical Appearance (CLAHE + HSV + HOG) on MOT17 frames
-python src/appearance.py
-
-# Run 600-frame benchmark & generate report/association_check.png
-python src/test_association.py
+python -m omitrack.download_mot17 --images-only --images-archive /path/to/MOT17.zip --sequence MOT17-02-FRCNN --output data/MOT17
 ```
 
----
+An existing annotation archive can be supplied with `--annotations-archive`. Existing files are protected unless `--overwrite` is specified.
 
-## 👥 Team Contributions
+## Installation
 
-| Role | Module | Responsibility | Member |
-| :---: | :--- | :--- | :--- |
-| **1** | `src/data_io.py` | MOT17 Data Loading, NMS & Preprocessing | *Member 1* |
-| **2** | `src/kalman.py` | Kalman Filter Motion Prediction | *Member 2* |
-| **3** | `src/association.py` | Vectorized IoU, Gated Hungarian & Greedy | *Member 3* |
-| **4** | `src/appearance.py` | CLAHE + Split HSV + HOG Appearance Re-ID | *Member 4* |
-| **5** | `src/tracker.py` | Core Tracker Integration & Track Lifecycle | *Member 5* |
-| **6** | `src/evaluate.py` | Sequence Runner & TrackEval (MOTA/IDF1/HOTA) | *Member 6* |
-| **7** | `src/visualize.py` | Video Rendering & Ablation Study Charts | *Member 7* |
-| **8** | `src/live_demo.py` | Real-Time YOLOv8 Webcam Demo & Final Report | *Member 8* |
+Python 3.10 or newer is required.
 
----
+```bash
+python -m pip install -e .
+python -m pip install -e '.[test]'
+```
 
-<div align="center">
-  <i>Built with ❤️ for Computer Vision — Multi-Object Tracking Project</i>
-</div>
+Optional features have separate dependencies.
+
+```bash
+python -m pip install -e '.[evaluation]'
+python -m pip install -e '.[notebooks]'
+python -m pip install -e '.[live]'
+```
+
+## Run tracking
+
+Run from the project root. Set the data path to the location of your training sequences.
+
+```bash
+omnitrack-run --data data/MOT17/train --sequence MOT17-02-FRCNN --output outputs/basic --mode basic
+omnitrack-run --data data/MOT17/train --sequence MOT17-02-FRCNN --output outputs/kalman --mode kalman
+omnitrack-run --data data/MOT17/train --sequence MOT17-02-FRCNN --output outputs/hungarian --mode hungarian --config configs/tracker_config.yaml
+omnitrack-run --data data/MOT17/train --sequence MOT17-02-FRCNN --output outputs/full --mode full --config configs/tracker_config.yaml
+```
+
+Omit `--sequence` to run all sequences directly under the data directory. The optional `--min-confidence` filters scores. Without it, no confidence filter is applied. `--nms-threshold` defaults to 0.7. The configuration file contains tracker parameters.
+
+## Tests
+
+```bash
+pytest tests/ -v
+```
+
+The tests cover empty inputs, assignment conflicts, motion, appearance, crossings, lifecycle, file contracts and sequence integration. The TrackEval integration test is skipped when the optional package is absent.
+
+## Evaluation
+
+Install the evaluation extra and run against training ground truth.
+
+```bash
+omnitrack-evaluate --data data/MOT17/train --results outputs/hungarian --output outputs/evaluation/hungarian/DPM --detector DPM
+omnitrack-evaluate --data data/MOT17/train --results outputs/hungarian --output outputs/evaluation/hungarian/FRCNN --detector FRCNN
+omnitrack-evaluate --data data/MOT17/train --results outputs/hungarian --output outputs/evaluation/hungarian/SDP --detector SDP
+```
+
+TrackEval computes MOTA, IDF1 and HOTA. Each command evaluates one detector family and writes its own `COMBINED_SEQ`. Do not combine DPM, FRCNN and SDP in one evaluation: they contain the same seven videos with different detections. The evaluator stages only the selected sequences and validates result rows.
+
+## Inspect ID continuity
+
+Compare tracker IDs against ground-truth identities on a training sequence.
+
+```bash
+omnitrack-audit --sequence data/MOT17/train/MOT17-02-FRCNN --results outputs/study/full/tracks --output outputs/study/full/id_stability.csv
+```
+
+The report counts ID changes on adjacent matched frames, same-ID returns after gaps up to max_age, and adjacent ground-truth horizontal-order reversals.
+
+## Visualization and live demo
+
+```bash
+omnitrack-visualize --sequence data/MOT17/train/MOT17-02-FRCNN --results outputs/hungarian/MOT17-02-FRCNN.txt --output outputs/tracking.mp4 --samples outputs/samples
+omnitrack-live --source 0 --model yolov8n.pt --mode full
+omnitrack-live --source video.mp4 --model yolov8n.pt --mode full
+```
+
+The live demo uses the pretrained YOLO person class and displays FPS and orange predictions for temporarily unmatched tracks. Press Q to exit. Model availability, camera access and a graphical display are required. Rendered videos label reappearing tracks. The live demo also labels lost tracks. The optional samples are selected by frame-level IoU matching against ground truth. An ID switch is a changed tracker ID for a previously matched ground-truth ID. These example labels are diagnostic and do not replace TrackEval.
+
+## Notebooks
+
+Open `notebooks/preprocessing.ipynb`, `notebooks/appearance_experiments.ipynb` or `notebooks/ablation.ipynb` with the project installed. Set the `MOT17_TRAIN` environment variable to the training directory if it differs from the default relative path. The ablation notebook runs all four modes and the parameter sweeps on the selected sequence. It shares appearance features across variants and evaluates each with TrackEval.
+
+## Results
+
+Actual generated tracking files are in `outputs/`. The four-mode comparison and parameter sweeps are in `outputs/study/metrics.csv`. The annotated video and example frames are in `outputs/visualization/`. The YOLO video demonstration is in `outputs/live_demo_02.mp4`. See `FINAL_HANDOFF.md` for the verified scope and results. Original plots and CSV files remain in `report/legacy/` with a note about their historical matching method.
+
+## Limitations
+
+HSV histograms can confuse similarly dressed people and are sensitive to illumination and occlusion. IoU gating can prevent recovery after large displacement. The constant-velocity model assumes smooth motion. Performance depends on detector quality and threshold choices. No claim of official test-set performance is made.
+
+## Reproduce the detection statistics
+
+```bash
+python -m omitrack.data_io --data data/MOT17/train --output report/mot17_detection_statistics.csv
+omnitrack-evaluate --data data/MOT17/train --results outputs/hungarian --output outputs/evaluation/hungarian/FRCNN --detector FRCNN
+```
+
+Detection precision and recall use one-to-one IoU matching at 0.5 against considered pedestrian annotations. These diagnostic measurements do not implement the full MOTChallenge ignore-region protocol. The default statistics apply NMS at 0.7 without confidence filtering.
+
+The evaluator uses the [TrackEval reference implementation](https://github.com/JonathonLuiten/TrackEval). The tracker follows the tracking-by-detection approach described in [SORT](https://arxiv.org/abs/1602.00763), with a color-based appearance cue.
+
+For a bounded, noninteractive video demo, use the following command after installing the live extra and obtaining the model weights.
+
+```bash
+omnitrack-live --source video.mp4 --model yolov8n.pt --headless --max-frames 60 --output outputs/demo.mp4
+```

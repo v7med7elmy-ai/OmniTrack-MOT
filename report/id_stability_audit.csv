@@ -1,0 +1,5 @@
+mode,matched_gt_observations,adjacent_matched_transitions,adjacent_id_changes,adjacent_id_change_rate,gap_returns_within_max_age,same_id_within_max_age,same_id_rate_within_max_age,gap_returns_over_max_age,same_id_over_max_age,ground_truth_crossings,stable_crossing_ids
+basic,6399,6182,9,0.0014558395341313492,116,91,0.7844827586206896,53,9,1,1
+kalman,6397,6179,16,0.0025894157630684577,119,87,0.7310924369747899,51,5,1,1
+hungarian,6397,6179,32,0.005178831526136915,118,85,0.7203389830508474,52,5,1,1
+full,6400,6182,14,0.002264639275315432,119,91,0.7647058823529411,51,6,1,1

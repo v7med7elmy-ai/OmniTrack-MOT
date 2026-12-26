@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+*.pyc
+.venv/
+.ipynb_checkpoints/
+data/MOT17/
+*.pt
+*.onnx
+*.engine
+outputs/visualization/*.mp4

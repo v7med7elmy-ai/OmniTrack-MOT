@@ -1,6 +1,1 @@
-numpy
-scipy
-opencv-python
-matplotlib
-pandas
-```[cite: 12]
+-e .[test]
