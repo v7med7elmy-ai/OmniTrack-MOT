@@ -278,6 +278,8 @@ omnitrack-live \
 
 A saved 60-frame YOLO demo is available at [`outputs/live_demo_02.mp4`](outputs/live_demo_02.mp4). The webcam demo was run manually on a CUDA laptop; automated tests do not cover it. The window shows FPS, orange Kalman predictions for existing tracks, and labels temporarily unmatched tracks as lost.
 
+Watch the [OmniTrack-MOT project demo](gui/assets/OmniTrack-MOT-Demo.mp4).
+
 ---
 
 ## 👥 Team contributions
